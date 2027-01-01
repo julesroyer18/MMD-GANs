@@ -1,368 +1,236 @@
-# MMD-GAN Experiment Suite
 
-This repository now provides reproducible scripts for the three roadmap experiments from **Demystifying MMD GANs**.
+# A Deep Dive into MMD-GAN
 
-## Setup
+**Theoretical analysis, experimental reproduction and exploration of regularization strategies for Maximum Mean Discrepancy Generative Adversarial Networks.**
+
+Academic project — MVA Master's, Generative Models, 2025–2026.
+
+**Authors:** Itaï Zehavi and Jules Royer.
+
+[Project report (PDF)](report/report.pdf) · [Original paper](https://arxiv.org/abs/1801.01401) · [Original implementation](https://github.com/mbinkowski/MMD-GAN)
+
+---
+
+## 1. Project Overview
+
+Maximum Mean Discrepancy Generative Adversarial Networks (MMD-GANs)
+provide an alternative to Wasserstein GANs by relying on kernel-based
+discrepancies between probability distributions.
+
+This project investigates the mathematical foundations and practical
+behavior of MMD-GANs, building upon the paper *Demystifying MMD GANs*
+(Bińkowski et al., ICLR 2018).
+
+Our investigation revolves around three scientific questions:
+
+- How are Wasserstein GANs and MMD-GANs related through the framework
+  of Integral Probability Metrics (IPMs)?
+- How does finite-sample critic optimization affect the estimation
+  of discrepancies and generator gradients?
+- How do kernel geometry and critic feature representations influence
+  generator optimization, and how can additional regularization
+  improve training?
+
+We combine mathematical analysis, controlled numerical experiments,
+image generation benchmarks and exploratory regularization methods.
+
+
+## 2. Scientific Contributions
+
+- **Mathematical foundations:** study of WGANs and MMD-GANs
+  through the unified framework of Integral Probability Metrics,
+  with particular attention to MMD estimators and generator gradients.
+
+- **Statistical analysis:** controlled numerical experiments
+  investigating finite-sample critic-selection bias and the
+  limitations of independent evaluation.
+
+- **Experimental reproduction:** PyTorch implementation and
+  benchmarking of MMD-GANs and WGAN-GP on two-moons and CIFAR-10,
+  investigating kernel choice, critic capacity and regularization.
+
+- **Research extensions:** analysis of kernel gradient geometry
+  and exploration of two additional regularization mechanisms:
+  a critic range penalty and a generator diversity penalty.
+
+<p align="center">
+  <img src="report/fig/samples_cifar_WGAN_reproduction.png" width="45%">
+  <img src="report/fig/samples_cifar_MMDGAN_reproduction.png" width="45%">
+</p>
+
+*Generated CIFAR-10 samples from our WGAN-GP (left) and
+MMD-GAN (right) implementations.*
+
+The mathematical developments, experimental protocols and
+detailed analysis are available in the
+[scientific report](report/report.pdf).
+
+
+## 3. Main Findings
+
+- For a fixed critic, stochastic MMD gradients can be unbiased
+  under appropriate mathematical assumptions. However, optimizing
+  the critic on finite samples introduces an additional source of bias.
+- Independent evaluation does not eliminate the bias associated
+  with finite-sample critic selection. Our numerical experiments
+  illustrate how this bias decreases as the critic-selection
+  sample size increases.
+- Kernel geometry and the scale of critic representations play
+  an important role in the magnitude and usefulness of generator
+  gradients.
+- In our CIFAR-10 reproduction, WGAN-GP achieved better FID and
+  KID scores than our baseline MMD-GAN implementation.
+- The proposed regularization strategies showed encouraging
+  improvements during training, but did not establish a robust
+  overall improvement over the baseline.
+
+The experimental conclusions should be interpreted in light of
+our computational budget and limited multi-seed validation of
+the CIFAR-10 experiments.
+
+## 4. Repository Structure
+
+| Path | Description |
+| --- | --- |
+| `report/` | Final scientific report, LaTeX source and figures |
+| `mmd_gan_experiments/` | Modular PyTorch implementation of kernels, MMD estimators, models, metrics and utilities |
+| `scripts/run_toy_moons.py` | Kernel and gradient penalty comparisons on the two-moons dataset |
+| `scripts/run_bias_illustration.py` | Neural critic-selection and gradient bias experiments |
+| `scripts/run_theorem2_data_split_demo.py` | Finite critic dictionary and data-splitting experiments |
+| `scripts/run_cifar10.py` | MMD-GAN and WGAN-GP benchmarking on CIFAR-10 |
+| `MMD_GAN_kernel_cifar.ipynb` | Interactive research notebook, including kernel analysis and proposed regularization methods |
+| `run_experiments_colab.ipynb` | Experiment orchestration on Google Colab |
+| `docs/experiments.md` | Detailed experimental protocols and execution instructions |
+| `requirements.txt` | Python dependencies |
+
+## 5. Installation
+
+Clone the repository and create a Python virtual environment:
 
 ```bash
+git clone https://github.com/julesroyer18/MMD-GANs.git
+cd MMD-GANs
+
 python3 -m venv .venv
 source .venv/bin/activate
+
 pip install -r requirements.txt
 ```
 
-All scripts automatically use `cuda` if available, otherwise they fall back to `cpu`.
+The implementation relies primarily on PyTorch, NumPy,
+Matplotlib, scikit-learn and torchvision.
 
-## 1) Toy experiment: `make_moons`
+A CUDA-enabled GPU is recommended for the CIFAR-10 experiments.
 
-Runs MMD-GAN with/without gradient penalty and compares `linear`, `rbf`, `rq` kernels.
+## 6. Running the Experiments
 
-```bash
-python3 scripts/run_toy_moons.py --mode grid --steps 3000
-```
+The repository provides configurable command-line scripts for
+the main experimental protocols.
 
-Outputs:
-- sample plots + witness heatmaps per configuration
-- checkpoints
-- `summary.json` with final MMD values
+The following commands are intended to provide lightweight
+smoke tests rather than reproduce the final reported results.
 
-## 2) Bias illustration
-
-Controlled example for fixed-critic vs learned-critic discrepancy.
+### Two-moons kernel comparison
 
 ```bash
-python3 scripts/run_bias_illustration.py --steps 2000 --delta 0.0
+python -m scripts.run_toy_moons \
+    --mode suite \
+    --steps 2000 \
+    --seeds 0
 ```
 
-`delta=0.0` is the key setting to show critic-learning bias when the two distributions are actually equal.
-
-Outputs:
-- `bias_curves.png`
-- `summary.json` (includes learned vs fixed train/holdout gap)
-
-### Bias illustration v2
-
-This second version is the smaller gradient-sweep experiment: one scalar generator parameter `psi`,
-one critic trained once and frozen, then a per-`psi` critic re-fit from finite samples.
+### Neural critic-selection bias
 
 ```bash
-python3 scripts/run_bias_illustration_v2.py
+python -m scripts.run_bias_illustration \
+    --num-seeds 3 \
+    --critic-steps 200 \
+    --train-size 128 \
+    --holdout-size 128
 ```
 
-Outputs:
-- `gradient_bias_plot.png`
-- `summary.json` with mean/std gradient curves over seeds
-- `deliverables.md` containing the requested schematic table and theory paragraph
-
-## 3) CIFAR-10 large-scale experiment
-
-### MMD-GAN (RQ default)
+### Theorem 2 data-splitting experiment
 
 ```bash
-python3 scripts/run_cifar10.py --method mmd --kernel-list rq --steps 30000
+python -m scripts.run_theorem2_data_split_demo \
+    --train-sizes 16,32,64 \
+    --test-size 512 \
+    --repetitions 50 \
+    --truth-samples 10000
 ```
 
-### Optional kernel comparison
+### CIFAR-10 benchmark
 
 ```bash
-python3 scripts/run_cifar10.py --method mmd --kernel-list rq,rbf,linear --steps 30000
+python -m scripts.run_cifar10 \
+    --suite course \
+    --steps 500 \
+    --metrics-every 0 \
+    --sample-every 250 \
+    --save-every 250
 ```
 
-### Optional WGAN-GP baseline
+For the full experimental configurations, hyperparameters,
+expected outputs and additional execution options, see the
+[experimental documentation](docs/experiments.md).
+
+### Interactive experiments and research extensions
+
+The notebook
+[`MMD_GAN_kernel_cifar.ipynb`](MMD_GAN_kernel_cifar.ipynb)
+contains additional exploratory experiments, kernel gradient
+analysis and the implementation of the proposed critic range
+and generator diversity penalties.
+
+### Experimental outputs
+
+Depending on the experimental protocol, the scripts automatically
+generate:
+
+- Training and validation curves.
+- Generated samples and witness function visualizations.
+- Model checkpoints.
+- FID and KID evaluations.
+- Machine-readable JSON summaries.
+- Aggregated statistics across random seeds.
+
+Generated outputs are stored in timestamped directories under
+`results/`.
+
+## 7. Scientific Report
+
+The complete report contains the mathematical developments,
+experimental protocols, results, interpretations and limitations
+of this work.
+
+- [Read the final report (PDF)](report/report.pdf)
+- [View the LaTeX source](report/report.tex)
+- [Browse the report figures](report/fig/)
+
+To compile the report locally with a LaTeX installation:
 
 ```bash
-python3 scripts/run_cifar10.py --method mmd --kernel-list rq --run-baseline-wgan --steps 30000
+cd report
+latexmk -pdf report.tex
 ```
 
-Outputs:
-- periodic sample grids
-- checkpoints
-- run summaries with FID/KID when `torchmetrics` is available
+## 8. References
 
-## Notes
+### Main reference
 
-- MMD kernels follow paper-style mixtures:
-  - RBF: `sigma in {2,5,10,20,40,80}`
-  - RQ: `alpha in {0.2,0.5,1,2,5}` plus optional linear term
-- Default MMD gradient penalty scale is `1.0` (as recommended in the paper’s experiments).
-- CIFAR metrics use `torchmetrics` (`FID` + `KID`) when installed; otherwise metrics are skipped gracefully with a warning.
+M. Bińkowski, D. J. Sutherland, M. Arbel and A. Gretton.
+**Demystifying MMD GANs.**
+International Conference on Learning Representations (ICLR), 2018.
 
-## 4) Detailed Run Plan For The New Protocol Scripts
+- [Paper](https://arxiv.org/abs/1801.01401)
+- [Original authors' implementation](https://github.com/mbinkowski/MMD-GAN)
 
-This section lists the concrete commands to launch the newer protocol-oriented experiments added alongside the original scripts.
-These new runners do **not** replace the previous ones:
+Additional references are provided in the scientific report.
 
-- `scripts/run_toy_moons_v2.py`
-- `scripts/run_bias_illustration_v3.py`
-- `scripts/run_cifar10_v2.py`
+## 9. Authors
 
-Recommended execution order:
+This project was conducted as part of the Generative Models
+course of the MVA Master's program, 2025–2026.
 
-1. run the `make_moons` suite first
-2. run the bias illustration once the toy setup is stable
-3. launch CIFAR-10 only after the toy experiments are validated
-4. add the WGAN-GP baseline last
-
-### A. Install Dependencies
-
-Before launching any of the protocol scripts:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-If you want FID/KID on CIFAR-10, make sure `torchmetrics` and its image dependencies are available in the same environment.
-
-### B. `make_moons` Protocol Runs
-
-The full course-project suite runs `linear`, `rbf`, and `rq`, each with and without witness GP, over 5 seeds:
-
-```bash
-python3 scripts/run_toy_moons_v2.py \
-  --mode suite \
-  --steps 20000 \
-  --batch-size 256 \
-  --critic-steps 5 \
-  --lr-g 1e-3 \
-  --lr-c 1e-3 \
-  --z-dim 4 \
-  --hidden-dim 64 \
-  --feat-dim 8 \
-  --train-size 10000 \
-  --val-size 2000 \
-  --noise 0.08 \
-  --seeds 0,1,2,3,4
-```
-
-This produces:
-
-- one run directory per `(kernel, gp, seed)`
-- per-run sample checkpoints
-- witness heatmaps
-- aggregate comparison plots at the root of the run folder
-
-If you want to rerun only one configuration, use `--mode single`. Example: pure RQ with witness GP:
-
-```bash
-python3 scripts/run_toy_moons_v2.py \
-  --mode single \
-  --kernel rq \
-  --gp \
-  --steps 20000 \
-  --seeds 0,1,2,3,4
-```
-
-If you want the optional `RQ + linear` variant after the pure RQ runs are stable:
-
-```bash
-python3 scripts/run_toy_moons_v2.py \
-  --mode single \
-  --kernel rq_linear \
-  --gp \
-  --steps 20000 \
-  --seeds 0,1,2,3,4
-```
-
-Useful lower-cost smoke test before the full suite:
-
-```bash
-python3 scripts/run_toy_moons_v2.py \
-  --mode suite \
-  --steps 2000 \
-  --seeds 0
-```
-
-### C. Bias Illustration Protocol Runs
-
-The recommended run uses the 1D Gaussian location family, fixed train/holdout sets per seed and per `delta`, a frozen critic baseline, and a learned critic for each `delta`:
-
-```bash
-python3 scripts/run_bias_illustration_v3.py \
-  --delta-grid=-2,-1.5,-1,-0.5,0,0.5,1,1.5,2 \
-  --num-seeds 20 \
-  --train-size 512 \
-  --holdout-size 512 \
-  --kernel rq \
-  --critic-hidden-dim 64 \
-  --critic-feat-dim 8 \
-  --critic-steps 1500 \
-  --critic-lr 3e-4 \
-  --activation-penalty 1e-3 \
-  --fixed-critic-mode trained \
-  --fixed-critic-delta0 1.0
-```
-
-This produces:
-
-- `objective_vs_delta.png`
-- `gradient_vs_delta.png`
-- `gap_vs_delta.png`
-- `summary.json`
-- `deliverables.md`
-
-If you want a random frozen baseline instead of a critic trained once at `delta0`:
-
-```bash
-python3 scripts/run_bias_illustration_v3.py \
-  --fixed-critic-mode random \
-  --kernel rq \
-  --num-seeds 20
-```
-
-If autograd becomes unstable for any reason, switch to finite differences:
-
-```bash
-python3 scripts/run_bias_illustration_v3.py \
-  --gradient-mode finite-diff \
-  --finite-diff-eps 1e-2
-```
-
-Useful lower-cost smoke test:
-
-```bash
-python3 scripts/run_bias_illustration_v3.py \
-  --num-seeds 3 \
-  --critic-steps 200 \
-  --train-size 128 \
-  --holdout-size 128
-```
-
-### D. CIFAR-10 Protocol Runs
-
-The default protocol runner launches the three priority MMD-GAN experiments:
-
-1. small critic, `rq*`
-2. large critic, `rq*`
-3. small critic, `rbf`
-
-Recommended course-project launch:
-
-```bash
-python3 scripts/run_cifar10_v2.py \
-  --suite course \
-  --steps 30000 \
-  --critic-steps 5 \
-  --batch-size 64 \
-  --lr-g 1e-4 \
-  --lr-c 1e-4 \
-  --feature-dim 16 \
-  --activation-penalty 1.0 \
-  --checkpoint-metric-samples 10000 \
-  --final-metric-samples 25000
-```
-
-This creates one subdirectory per run:
-
-- `mmd_small_rq_star`
-- `mmd_large_rq_star`
-- `mmd_small_rbf`
-
-Each run logs:
-
-- sample grids every 5,000 steps
-- checkpoints every 5,000 steps
-- training losses and feature norms
-- KID/FID when available
-- a per-run `summary.json`
-
-To include the WGAN-GP baseline in the same launch:
-
-```bash
-python3 scripts/run_cifar10_v2.py \
-  --suite paper \
-  --steps 30000 \
-  --critic-steps 5 \
-  --batch-size 64 \
-  --lr-g 1e-4 \
-  --lr-c 1e-4
-```
-
-Equivalent explicit baseline toggle:
-
-```bash
-python3 scripts/run_cifar10_v2.py \
-  --suite course \
-  --include-wgan \
-  --steps 30000
-```
-
-To run only one MMD configuration instead of the full three-run suite:
-
-```bash
-python3 scripts/run_cifar10_v2.py \
-  --runs mmd_small_rq_star \
-  --steps 30000
-```
-
-Other valid values are:
-
-- `mmd_large_rq_star`
-- `mmd_small_rbf`
-- `wgan_large`
-
-For a quick infrastructure test before the longer run:
-
-```bash
-python3 scripts/run_cifar10_v2.py \
-  --suite course \
-  --steps 500 \
-  --metrics-every 0 \
-  --sample-every 250 \
-  --save-every 250
-```
-
-### E. Suggested Full Project Schedule
-
-Minimal robust sequence:
-
-1. `make_moons` smoke test
-2. full `make_moons` suite
-3. bias illustration smoke test
-4. full bias illustration
-5. CIFAR-10 course suite at `30k` steps
-6. optional WGAN-GP baseline
-
-Concrete sequence:
-
-```bash
-python3 scripts/run_toy_moons_v2.py --mode suite --steps 2000 --seeds 0
-python3 scripts/run_toy_moons_v2.py --mode suite --steps 20000 --seeds 0,1,2,3,4
-python3 scripts/run_bias_illustration_v3.py --num-seeds 3 --critic-steps 200 --train-size 128 --holdout-size 128
-python3 scripts/run_bias_illustration_v3.py --num-seeds 20 --critic-steps 1500 --train-size 512 --holdout-size 512
-python3 scripts/run_cifar10_v2.py --suite course --steps 30000
-python3 scripts/run_cifar10_v2.py --suite paper --steps 30000
-```
-
-### F. Where To Look After Each Run
-
-- `summary_all.json` at the run root for the multi-run launchers
-- per-run `summary.json` inside each experiment subdirectory
-- sample images inside the run subdirectories
-- `deliverables.md` for the bias illustration write-up
-- `comparison_matrix.md` for the CIFAR-10 protocol launcher
-
-### G. Theorem 2 Data-Splitting Demo
-
-This is the clean theorem-focused experiment with a finite critic dictionary, explicit train/test splitting, a population supremum estimate, and train-size ablations.
-
-Recommended launch:
-
-```bash
-python3 scripts/run_theorem2_data_split_demo.py \
-  --delta-grid=-2,-1.5,-1,-0.5,0,0.5,1,1.5,2 \
-  --train-sizes 16,32,64,256 \
-  --test-size 4096 \
-  --repetitions 1000 \
-  --truth-samples 200000
-```
-
-Main outputs:
-
-- `population_vs_split.png`
-- `bias_vs_delta.png`
-- `selection_accuracy_vs_delta.png`
-- `gradient_vs_delta.png`
-- `theorem2_overview.png`
-- `summary.json`
-- `deliverables.md`
+- Itaï Zehavi
+- [Jules Royer](https://github.com/julesroyer18)
