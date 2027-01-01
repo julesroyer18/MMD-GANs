@@ -1,0 +1,30 @@
+# macOS metadata
+.DS_Store
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+
+# Python virtual environments
+.venv/
+.venv_*/
+venv/
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# Generated experimental results
+/results/
+
+# Archived report drafts and presentation materials
+/report/draft/
+/report/presentation/
+
+# LaTeX compilation artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
