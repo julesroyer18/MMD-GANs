@@ -1,0 +1,1387 @@
+\documentclass[a4paper, 11pt]{article}
+
+% ---------------------------------------------------------
+% 1. ENCODING AND FONTS
+% ---------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel} % Change to 'french' if you prefer
+\usepackage{lmodern}        % Scalable fonts
+
+% ---------------------------------------------------------
+% 2. LAYOUT AND GEOMETRY
+% ---------------------------------------------------------
+\usepackage[top=2.5cm, bottom=2.5cm, left=1.5cm, right=1.5cm]{geometry}
+\usepackage{fancyhdr}       % For custom headers
+\usepackage{lastpage}       % To count total pages
+
+% ---------------------------------------------------------
+% 3. MATHEMATICS
+% ---------------------------------------------------------
+\usepackage{amsmath, amssymb, amsfonts, amsthm}
+\usepackage{bm}             % Bold math
+\usepackage{mathtools}
+
+% Custom commands for Generative Modeling
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\N}{\mathcal{N}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+% ---------------------------------------------------------
+% 4. GRAPHICS AND FIGURES
+% ---------------------------------------------------------
+\usepackage{graphicx}
+\usepackage{float}          % To force figures with [H]
+\usepackage{subcaption}     % Essential for GAN grids (side-by-side images)
+\usepackage[dvipsnames]{xcolor}
+
+
+% ---------------------------------------------------------
+% 5. CODE HIGHLIGHTING (PYTHON)
+% ---------------------------------------------------------
+\usepackage{listings}
+
+% Load the package with "most" libraries for shadows and breaking
+\usepackage[most]{tcolorbox}
+
+% --- 1. DEFINITION BOX (Green) ---
+% Use for: Definitions, Basic Concepts
+\newtcolorbox{greenbox}[1][]{
+    colback=green!5!white,
+    colframe=green!75!black,
+    fonttitle=\bfseries,
+    title={#1},
+    breakable,   % Allows box to split across pages
+    enhanced,    % Better graphics
+    drop shadow  % Adds a subtle shadow
+}
+
+% --- 2. THEOREM/PROPERTY BOX (Blue) ---
+% Use for: Mathematical Theorems, Propositions, Key Formulas
+\newtcolorbox{bluebox}[1][]{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title={#1},
+    breakable,
+    enhanced,
+    drop shadow
+}
+
+% --- 3. ALERT/DANGER BOX (Red) ---
+% Use for: Pitfalls, Vanishing Gradients, Limitations
+\newtcolorbox{redbox}[1][]{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title={#1},
+    breakable,
+    enhanced,
+    drop shadow
+}
+
+% --- 4. EXAMPLE/CODE BOX (Orange/Gray) ---
+% Use for: Examples, Code Snippets
+\newtcolorbox{orangebox}[1][]{
+    colback=orange!5!white,
+    colframe=orange!75!black,
+    fonttitle=\bfseries,
+    title={#1},
+    breakable,
+    enhanced,
+    drop shadow
+}
+
+\newtcolorbox{blackbox}[1][]{
+    colback=black!5!white,    % Fond gris très clair (5% noir, 95% blanc)
+    colframe=black!75!white,  % Cadre gris foncé/noir (75% noir)
+    fonttitle=\bfseries,
+    title={#1},
+    breakable,
+    enhanced,
+    drop shadow
+}
+
+% --- 5. SIMPLE NOTE COMMAND (Yellow) ---
+% Use for: Short inline notes
+\newcommand{\note}[1]{
+    \begin{tcolorbox}[colback=yellow!10!white, colframe=yellow!50!black, title=Note]
+        #1
+    \end{tcolorbox}
+}
+
+% Define custom colors for code
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2,
+    frame=single
+}
+\lstset{style=mystyle}
+
+% ---------------------------------------------------------
+% 6. HYPERLINKS AND REFERENCES
+% ---------------------------------------------------------
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+    citecolor=blue
+}
+
+% ---------------------------------------------------------
+% 7. HEADER CONFIGURATION
+% ---------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\textbf{A deep dive into MMD GAN}}
+\rhead{Generative model project MVA 2026}
+\cfoot{Page \thepage \hspace{1pt} of \pageref{LastPage}}
+
+% ---------------------------------------------------------
+% TITLE INFO
+% ---------------------------------------------------------
+\title{\textbf{A deep dive into MMD GAN} \\ \large Generative model project MVA 2026}
+\author{Itaï Zehavi, Jules Royer}
+\date{\today}
+
+% =========================================================
+% BEGIN DOCUMENT
+% =========================================================
+\begin{document}
+
+\maketitle
+
+\begin{figure}[H]
+    \centering
+
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/samples_cifar_WGAN_reproduction.png}
+        \caption{WGAN-GP samples after 100 epochs.}
+        \label{fig:repro_samples_wgan}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/samples_cifar_MMDGAN_reproduction.png}
+        \caption{MMD-GAN samples after 100 epochs.}
+        \label{fig:repro_samples_mmd}
+    \end{subfigure}
+
+    \vspace{0.8em}
+    \caption{Visual comparison of generated CIFAR-10 samples.}
+    \label{fig:repro_samples}
+\end{figure}
+
+\newpage
+
+\section{Introduction}
+
+Generative Adversarial Networks (GANs) were introduced as a way to learn a data distribution without writing an explicit likelihood model. The idea is simple: a generator \(G\) transforms a noise variable \(z \sim p_z\) into a synthetic sample \(G(z)\), while a discriminator \(D\) tries to distinguish real data from generated data. The two networks are trained against each other, so that the generator progressively learns to produce samples that look like the target data.
+
+The original GAN objective is
+\begin{equation}
+    \min_G \max_D 
+    \; \mathbb{E}_{x \sim P_r}[\log D(x)]
+    + \mathbb{E}_{z \sim p_z}[\log(1-D(G(z)))].
+\end{equation}
+In practice, GANs are widely used for image generation, image translation, super-resolution, data augmentation, and more generally for learning complex high-dimensional data distributions. In this report, we use GANs for data generation on two benchmarks: \textit{make\_moons}, which is useful to visualize the geometry of the learned distribution, and CIFAR, which is a more realistic image dataset.
+
+Even though GANs can produce very sharp samples, the vanilla formulation is known to be difficult to train. A key reason is that, at optimality of the discriminator, the generator is related to the minimization of a Jensen--Shannon type divergence. When the supports of the real and generated distributions are disconnected, which is a common situation in high dimension, this divergence becomes poorly informative for optimization: nearby but disjoint supports are still treated as very different, and the generator may receive gradients that are uninformative or unstable. This issue was discussed in class and is one of the main motivations for moving away from the vanilla GAN loss.
+
+This is where Integral Probability Metrics (IPMs) become useful. Instead of comparing two distributions through a density ratio or an \(f\)-divergence, IPMs compare them through the largest gap they induce on a class of test functions. This point of view leads to more geometry-aware objectives. Two major examples are Wasserstein GAN (WGAN), which uses the Wasserstein-1 distance, and MMD-GAN, which uses the Maximum Mean Discrepancy. Both fit naturally into the IPM framework, which we now introduce.
+
+
+\section{Mathematical setup}
+
+\subsection{IPM}
+
+Let \(P\) and \(Q\) be two probability measures on a space \(\mathcal X\), and let \(\mathcal F\) be a class of measurable real-valued functions. The associated Integral Probability Metric is defined by
+\begin{equation}
+    \gamma_{\mathcal F}(P,Q)
+    :=
+    \sup_{f \in \mathcal F}
+    \left(
+        \mathbb{E}_{x\sim P}[f(x)]
+        -
+        \mathbb{E}_{y\sim Q}[f(y)]
+    \right).
+\end{equation}
+The idea is straightforward: among all functions in \(\mathcal F\), we look for the one that separates \(P\) and \(Q\) the most in expectation. The choice of \(\mathcal F\) is what defines the distance. If \(\mathcal F\) is the set of 1-Lipschitz functions, we recover the Wasserstein-1 distance. If \(\mathcal F\) is the unit ball of an RKHS, we recover the MMD.
+
+\subsection{WGAN}
+
+The Wasserstein-1 distance first appears in its primal transport form:
+\begin{equation}
+    W_1(P,Q)
+    =
+    \inf_{\gamma \in \Pi(P,Q)}
+    \mathbb{E}_{(x,y)\sim \gamma}\big[\|x-y\|\big],
+\end{equation}
+where \(\Pi(P,Q)\) is the set of couplings between \(P\) and \(Q\). This expression is hard to optimize directly in a GAN setting. By using Kantorovich duality, together with the \(c\)-transform, one obtains the equivalent dual form
+\begin{equation}
+    W_1(P,Q)
+    =
+    \sup_{\|f\|_{\mathrm{Lip}} \leq 1}
+    \left(
+        \mathbb{E}_{x\sim P}[f(x)]
+        -
+        \mathbb{E}_{y\sim Q}[f(y)]
+    \right).
+\end{equation}
+This is exactly an IPM, with witness class given by the set of 1-Lipschitz functions. In practice, WGAN replaces the discriminator by a critic \(f_\theta\) and solves
+\begin{equation}
+    \max_{\theta \,:\, \|f_\theta\|_{\mathrm{Lip}}\le 1}
+    \left(
+        \mathbb{E}_{x\sim P_r}[f_\theta(x)]
+        -
+        \mathbb{E}_{z\sim p_z}[f_\theta(G_\phi(z))]
+    \right),
+\end{equation}
+while the generator minimizes the same quantity with respect to \(\phi\).
+
+\subsection{MMD-GAN}
+
+MMD-GAN is based on the \emph{Maximum Mean Discrepancy} (MMD), which compares two distributions through a kernel. A kernel
+\[
+k : \mathcal X \times \mathcal X \to \mathbb R
+\]
+measures the similarity between two points. Associated with a positive definite kernel is a Reproducing Kernel Hilbert Space (RKHS) \(\mathcal H\), in which the witness functions are defined.
+
+In this setting, the MMD between two distributions \(P\) and \(Q\) is
+\begin{equation}
+    \mathrm{MMD}(P,Q;\mathcal H)
+    :=
+    \sup_{\|f\|_{\mathcal H}\le 1}
+    \left(
+        \mathbb{E}_{x\sim P}[f(x)]
+        -
+        \mathbb{E}_{y\sim Q}[f(y)]
+    \right).
+\end{equation}
+It can be shown that this quantity is equal to the distance between the mean embeddings of \(P\) and \(Q\) in the RKHS, which leads to the classical squared form
+\begin{equation}
+\begin{aligned}
+    \mathrm{MMD}^2(P,Q;\mathcal H)
+    =
+    \mathbb{E}_{x,x'\sim P}[k(x,x')]
+    + \mathbb{E}_{y,y'\sim Q}[k(y,y')]
+    - 2\mathbb{E}_{x\sim P,\;y\sim Q}[k(x,y)].
+\end{aligned}
+\end{equation}
+
+In practice, when only samples are available, one uses the empirical estimator
+\begin{equation}
+    \widehat{\mathrm{MMD}}_u^2(X,Y)
+    =
+    \frac{1}{m(m-1)} \sum_{i\ne j} k(x_i,x_j)
+    + \frac{1}{n(n-1)} \sum_{i\ne j} k(y_i,y_j)
+    - \frac{2}{mn} \sum_{i=1}^m \sum_{j=1}^n k(x_i,y_j).
+\end{equation}
+
+With a fixed kernel on the raw input space, this approach can work on simple datasets, but it is often not expressive enough for images. The reason is that pixel-space distances are usually not well aligned with the semantic structure of the data. MMD-GAN addresses this by learning a feature map \(h_\theta\) with a neural network, and applying the kernel in this learned representation space:
+\begin{equation}
+    \kappa_\theta(x,y)=k\big(h_\theta(x),h_\theta(y)\big).
+\end{equation}
+
+If \(y_j=G_\phi(z_j)\) are generated samples, the adversarial MMD-GAN objective is
+\begin{equation}
+    \min_\phi \max_\theta
+    \widehat{\mathrm{MMD}}_u^2\big(h_\theta(X),h_\theta(G_\phi(Z))\big).
+\end{equation}
+
+This adversarial version is more powerful because the critic learns a feature space in which real and generated samples are easier to separate. However, it also makes the training less stable. To regularize the critic, we use the same gradient-penalty idea as in WGAN-GP. In practice, the objective implemented in our experiments is
+\begin{equation}
+    \min_\phi \max_\theta
+    \left[
+        \widehat{\mathrm{MMD}}_u^2\big(h_\theta(X),h_\theta(G_\phi(Z))\big)
+        -
+        \lambda_{\mathrm{GP}}\,\mathcal L_{\mathrm{GP}}
+    \right],
+\end{equation}
+
+The detailed explanation of MMD GAN is given in the appendix \ref{app:MMD-GAN}. 
+
+
+\subsection{Difference and equivalence: WGAN and MMD-GAN}
+
+WGAN and MMD-GAN both belong to the family of \emph{Integral Probability Metrics} (IPMs). In both cases, the idea is to compare two distributions by looking at the largest difference they induce on a class of test functions. The main difference comes from the choice of this class, or equivalently, from the choice of the discrepancy.
+
+In WGAN, the critic is a scalar \(1\)-Lipschitz function \(g:\mathcal X\to\mathbb R\), and the objective is
+\begin{equation}
+    \mathcal L_{\mathrm{WGAN}}(P,Q)
+    :=
+    \sup_{\|g\|_{\mathrm{Lip}}\leq 1}
+    \left(
+        \mathbb E_{x\sim P}[g(x)]
+        -
+        \mathbb E_{y\sim Q}[g(y)]
+    \right) = W_1(P,Q).
+\end{equation}
+with $W_1$ the Wasserstein-1 distance. 
+
+\paragraph{Equivalence of MMD GAN And WGAN with the dot kernel : }In MMD-GAN, the discrepancy is defined through a kernel. For the dot-product kernel, one obtains a particularly interesting case. If the critic output is scalar, then the corresponding MMD reduces to the absolute difference between the means of the critic outputs under the two distributions. After maximization over all \(1\)-Lipschitz critics, this recovers exactly the WGAN objective. In other words, WGAN appears as a special case of MMD-GAN with a linear kernel and a one-dimensional critic.
+
+However, this exact equivalence only holds in the scalar case. If the critic output is vector-valued, the linear-kernel MMD becomes the Euclidean distance between mean feature embeddings:
+\begin{equation}
+    \mathrm{MMD}_{k_\psi}(P,Q)
+    =
+    \left\|
+        \mathbb E_{x\sim P}[f_\psi(x)]
+        -
+        \mathbb E_{y\sim Q}[f_\psi(y)]
+    \right\|_2,
+\end{equation}
+which is no longer exactly the WGAN objective. In that case, MMD-GAN should rather be understood as a first-order moment-matching method in a learned feature space.
+
+The detailed proof of the equivalence in the dot-kernel case is given in Appendix \ref{app:dot_kernel_equivalence}. The important point for the rest of the report is that \textbf{WGAN can be seen as a particular instance of MMD-GAN}, but once other kernels are used, the two models are no longer equivalent. MMD-GAN then depends on the specific geometric properties of the chosen kernel, which is precisely what we study in the following sections.
+
+
+%EXPERIMENTS
+\section{Experiments and improvement}
+
+%GRADIENT BIAS
+\subsection{Gradient bias from finite-sample critic selection}
+
+A central question in adversarial training is whether the gradient used to update the generator is really the gradient of the population objective of interest. In MMD-GAN, as in WGAN, it is important to distinguish two different statements:
+
+\begin{itemize}
+    \item for a \emph{fixed critic}, is the minibatch gradient an unbiased estimator of the corresponding population gradient?
+    \item after the critic has itself been selected from finite data, is the resulting generator gradient still the gradient of the \emph{critic-optimized population objective}?
+\end{itemize}
+
+These questions are not equivalent.
+
+Let
+\begin{equation}
+    J(\theta,\psi)
+    =
+    \mathrm{MMD}^2\big(h_\theta(P),\,h_\theta(Q_\psi)\big),
+\end{equation}
+where \(P\) is the data distribution, \(Q_\psi\) the generator distribution, \(\theta\) the critic parameters, and \(\psi\) the generator parameters. For fixed \((\theta,\psi)\), let \(\widehat J(\theta,\psi)\) be the empirical MMD objective computed from finite samples. In MMD-GAN, one typically uses the unbiased U-statistic estimator of \(\mathrm{MMD}^2\). Under the assumptions of Theorem 1, for Lebesgue-almost all \(\theta,\psi\) differentiation and expectation can be exchanged, differentiation and expectation can be exchanged, so that
+\begin{equation}
+    \mathbb E\!\left[\nabla_{\theta,\psi}\widehat J(\theta,\psi)\right]
+    =
+    \nabla_{\theta,\psi} J(\theta,\psi).
+\end{equation}
+Therefore, \emph{for a fixed critic}, backpropagation through the empirical MMD yields an unbiased stochastic gradient of the corresponding population objective.
+
+However, the generator is not meant to minimize \(J(\theta,\psi)\) for an arbitrary fixed critic. The ideal adversarial objective is
+\begin{equation}
+    L(\psi)=\sup_\theta J(\theta,\psi),
+\end{equation}
+that is, the discrepancy measured with the optimal critic. If \(\theta^*(\psi)\in\arg\max_\theta J(\theta,\psi)\), then
+\begin{equation}
+    L(\psi)=J(\theta^*(\psi),\psi).
+\end{equation}
+In practice, one only has a critic \(\hat\theta\) learned from finite samples and a finite number of optimization steps. The generator is therefore updated using
+\begin{equation}
+    \widetilde L(\psi)=J(\hat\theta,\psi)
+\end{equation}
+or, in minibatch form,
+\begin{equation}
+    \widehat L(\psi)=\widehat J(\hat\theta,\psi),
+\end{equation}
+instead of the ideal objective \(L(\psi)\).
+
+Since \(\theta^*(\psi)\) maximizes \(J(\theta,\psi)\), one has
+\begin{equation}
+    \widetilde L(\psi)\leq L(\psi).
+\end{equation}
+If we define the critic suboptimality by
+\begin{equation}
+    \varepsilon(\psi)=L(\psi)-J(\hat\theta,\psi)\ge 0,
+\end{equation}
+then
+\begin{equation}
+    \widetilde L(\psi)=L(\psi)-\varepsilon(\psi),
+    \qquad
+    \nabla_\psi \widetilde L(\psi)
+    =
+    \nabla_\psi L(\psi)-\nabla_\psi \varepsilon(\psi).
+\end{equation}
+Hence, even though \(\widehat J(\hat\theta,\psi)\) provides an unbiased gradient estimator of \(J(\hat\theta,\psi)\) when \(\hat\theta\) is frozen, the generator generally follows the gradient of a \emph{different} objective whenever the learned critic is not the true maximizer.
+
+The formal argument developed in the literature is slightly sharper: the bias comes from the fact that the critic is selected from finite data. An estimator of the critic-maximized objective obtained after data-dependent critic selection is typically biased downward unless critic selection is almost surely perfect, and a non-constant objective bias induces biased gradients. The key point is therefore the following: \emph{the empirical MMD estimator itself is not the problem; the difficulty comes from finite-sample critic learning and selection.}
+
+\paragraph{Experiment 1: learned critic vs fixed critic.}
+To illustrate this mechanism directly, we considered the one-dimensional Gaussian location family
+\[
+P=\mathcal N(0,1),
+\qquad
+Q_\delta=\mathcal N(\delta,1),
+\]
+where \(\delta\) plays the role of the generator parameter. Equivalently, if \(Z\sim\mathcal N(0,1)\), then \(Y_\delta=Z+\delta\sim Q_\delta\), and the optimum is known exactly to occur at \(\delta=0\). For each \(\delta\), we compared three quantities:
+\begin{enumerate}
+    \item a \emph{learned critic} trained on a finite training split and evaluated on that same split,
+    \item the same learned critic evaluated on an independent holdout split,
+    \item a \emph{fixed critic} frozen once and evaluated only out of sample.
+\end{enumerate}
+The loss was the unbiased empirical \(\mathrm{MMD}_u^2\) with a fixed rational-quadratic kernel on learned features, and we also measured its derivative with respect to \(\delta\).
+
+The results, visible on Figure \ref{fig:bias-gradient-exp1}, clearly separate fixed-critic estimation from critic-selection effects. First, all objective curves attain their minimum near \(\delta=0\), as expected. But at \(\delta=0\), where the true discrepancy should vanish, the learned critic evaluated on its own training data still produces a clearly positive value, whereas the learned critic evaluated on holdout data and the fixed critic both remain essentially zero. Thus, the selected critic overfits the training split and creates an artificial discrepancy even when the two distributions coincide.
+
+Away from \(\delta=0\), the learned critic evaluated on holdout data recovers the correct qualitative shape of the discrepancy landscape and remains much more responsive than the fixed critic, which was trained once at a reference shift and then frozen, produces a flatter and less symmetric curve. Most importantly, the learned critic evaluated on its own training split systematically overestimates the objective relative to holdout evaluation. This persistent positive train--holdout gap is the clearest empirical signature of critic-selection bias.
+
+The same phenomenon appears in the gradients, although more noisily. The holdout gradient of the learned critic has the correct sign pattern: it is negative for \(\delta<0\), positive for \(\delta>0\), and nearly zero at \(\delta=0\), so out-of-sample evaluation yields a meaningful update direction. In this run, however, the train--holdout separation is much clearer for the objective than for the gradient: near \(\delta=0\), the in-sample gradient is not as strongly distorted as one might have expected.
+
+\paragraph{Experiment 2: split estimator vs population supremum.}
+To isolate critic-selection bias even more cleanly, we repeated the same Gaussian-shift study with a \emph{finite critic dictionary} instead of a learned neural critic. We fixed a family
+\[
+\mathcal F_K=\{f_{s,b,c}(x)=s\tanh(bx+c)\},
+\]
+and defined the population benchmark
+\begin{equation}
+    D(\delta)=\max_{f\in\mathcal F_K} J(f,\delta),
+    \qquad
+    J(f,\delta)=\mathbb E[f(X)]-\mathbb E[f(Y_\delta)].
+\end{equation}
+and approximated it numerically by evaluating all critics on a large Monte Carlo sample.
+This gives a well-defined finite-class supremum. We then formed a split estimator by selecting the empirical best critic on a training sample and evaluating that selected critic on an independent test sample.
+
+Results are visible on Figure \ref{fig:th2-main-results} to  This construction removes neural optimization noise and isolates the effect of finite-sample critic selection. The split estimator reproduces the overall shape of the population curve but lies systematically below it for small training sets: it is a conservative estimate of the finite-class supremum. As the training size increases, the split curve approaches the population benchmark and the bias decreases toward zero.
+
+The selection-accuracy curves explain this behavior. Bias is largest where the training sample frequently selects the wrong critic \emph{and} where critic choice genuinely matters. Near \(\delta=0\), the selection accuracy can be poor, but the bias remains small because all critics have nearly identical population values there. Around intermediate values such as \(\delta=\pm 0.5\), however, critic identification is still uncertain while the gap between good and bad critics is already significant; this is where the downward bias is largest. The same pattern appears in gradients, but with stronger instability: finite-difference gradients are more sensitive than objectives to small selection errors, especially when the population curve is locally flat.
+
+Overall, the two experiments support the same conclusion. With a fixed critic, the empirical MMD gradient is unbiased for the corresponding fixed-critic population objective. The real source of bias is that the critic is selected from finite data and then reused to define the generator update. This induces a mismatch between the practical objective and the ideal critic-optimized population objective, and that mismatch can distort both the estimated discrepancy and the generator gradient.
+
+
+\begin{figure}[h]
+    \centering
+
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/population_vs_split_th2.png}
+        \caption{Population reference versus split estimator as a function of $\delta$.}
+        \label{fig:th2-pop-vs-split}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/selection_accuracy_vs_delta_th2.png}
+        \caption{Critic-selection accuracy as a function of $\delta$.}
+        \label{fig:th2-selection-accuracy}
+    \end{subfigure}
+
+    \vspace{0.8em}
+
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/bias_vs_delta_th2.png}
+        \caption{Bias of the split estimator as a function of $\delta$.}
+        \label{fig:th2-bias-vs-delta}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/gradient_vs_delta_th2.png}
+        \caption{Gradient with respect to $\delta$ for the population and split estimators.}
+        \label{fig:th2-gradient-vs-delta}
+    \end{subfigure}
+
+    \caption{
+    Results for the data-splitting experiment of Theorem~2 in the one-dimensional Gaussian shift setting.}
+    \label{fig:th2-main-results}
+\end{figure}
+
+\subsection{Result reproduction}
+
+We first tried to reproduce the CIFAR-10 experiments of \textit{Demystifying MMD GANs} for both WGAN-GP and MMD-GAN. In both cases, we followed the general setup of the paper: DCGAN generator and critic, batch size \(64\), \(5\) critic updates for each generator update, and initial learning rate \(10^{-4}\). For MMD-GAN, we used the mixed RQ-dot kernel together with gradient penalty and the critic configuration described in the paper.
+
+Our goal was to compare the two models both qualitatively, through generated samples, and quantitatively, through KID and FID over training. In our runs, however, we were not able to recover the level of performance reported in the paper.
+
+Visually in appendix \ref{app:sample_WGAN_MMDGAN}, both models produce image-like samples, but neither reaches a level where the semantic content is clearly recognizable. The MMD-GAN samples also show more visible color artifacts, while the WGAN-GP samples look slightly cleaner overall.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{fig/KID_FID_CIFAR_reproduction.png}
+    \caption{Evolution of KID and FID during training for WGAN-GP and MMD-GAN on CIFAR-10.}
+    \label{fig:repro_kid_fid}
+\end{figure}
+
+The quantitative results confirm this difference. In our implementation, WGAN-GP improves faster and reaches better KID and FID values than MMD-GAN. This is the opposite of what motivated our reproduction effort, and it suggests that MMD-GAN is much more sensitive in practice to implementation details, kernel choice, and regularization.
+
+
+\subsection{Practical issues: kernel and regularization}
+
+We begin with the kernel itself. In MMD-GAN, the kernel is not only a similarity measure: it directly shapes the witness function, and therefore the gradient received by the generator. As a result, different kernels induce different training behaviors.
+
+In practice, the three families we considered have complementary properties. The \textbf{RBF} kernel gives a smooth local signal, but its tail decays quickly. The \textbf{RQ} kernel is more flexible, since it can combine a sharper local behavior with a heavier tail. The \textbf{DOT} kernel, being simply the inner product, has no localized peak but keeps a signal over a much larger range, to visualize kernels see Appendix \ref{app:kernel vizualization}, figure \ref{fig:kernel_visu_mix}. This already suggests that mixed kernels can be useful: one component can provide local discrimination, while another can avoid vanishing gradients when real and fake samples are still far apart.
+
+To test this intuition, we ran several short experiments on \texttt{make\_moons} with different kernels. The conclusion is clear: a kernel that is too sharp, with a very short tail, and a kernel that is too wide, with a very flat top, both lead to weak generator gradients( see figure \ref{fig:grad_witness_comparison}). By contrast, a more balanced kernel gives a stronger and more informative signal. In particular, the DOT component is especially helpful at the beginning of training, because it remains informative even when the distance between real and fake samples is still large. This becomes even more important for images, where high dimensionality naturally spreads the data much more than in a simple dataset such as \texttt{make\_moons}.
+\begin{figure}[H]
+    \centering
+    % First row: gradient norms
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{fig/gradient_10epochs_sigma001.png}
+        \caption{RBF kernel with \(\sigma = 0.01\)}
+        \label{fig:grad1}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{fig/gradient_10epochs_sigma100.png}
+        \caption{RBF kernel with \(\sigma = 100\)}
+        \label{fig:grad2}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{fig/gradient_10epochs_good_kernel.png}
+        \caption{\(1 \cdot \mathrm{RQ} + 0.001 \cdot \mathrm{DOT}\), \(\alpha \in \{0.5,2,5\}\)}
+        \label{fig:grad3}
+    \end{subfigure}
+    \caption{Comparison of gradient norms (top row) and associated witness functions (bottom row) for three kernel choices after 10 epochs on \texttt{make\_moons}. for a more detailed plot see Appendix \ref{app:kernel vizualization}.}
+    \label{fig:grad_witness_comparison}
+\end{figure}
+
+However, choosing a better kernel is not enough on its own. Even with a more suitable kernel, training remains poor if the critic representation is badly scaled, like we see in the Appendix \ref{app:kernel vizualization} figure \ref{fig:wit3}. This is because the kernel is implicitly designed for a certain range of feature-space distances. If the critic spreads the data too much, many interactions fall into the flat tail of the kernel and the gradients become very small. If, on the contrary, everything is too concentrated, the kernel may also fail to distinguish between nearby and almost identical samples. In both cases, the learning signal becomes weak.
+
+This is why regularization is essential. The gradient penalty helps by limiting how sharply the critic can deform the representation, which already works reasonably well on \texttt{make\_moons}. On images, however, the situation is harder: the input space is larger and the geometry is more difficult, so a gradient penalty alone may not be sufficient to keep the feature distances in a useful range. This motivates adding a direct feature-space regularization, such as an \(L^2\) penalty on the critic features.
+
+
+
+Figure~\ref{fig:dispersion_compare} confirms this point. On both datasets, the feature \(L^2\) penalty controls the dispersion more directly than the gradient penalty. The difference is moderate on \texttt{make\_moons}, but becomes more visible on CIFAR-10, where the geometry is much harder to handle. In our implementation, this gap is not as large as we initially expected, probably because Batch Normalization already keeps the critic activations in a relatively controlled range.
+\begin{figure}[H]
+    \centering
+
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/feature_dispersion_make_moons.png}
+        \caption{Feature dispersion on \texttt{make\_moons} with no penalty, gradient penalty, and feature \(L^2\) penalty.}
+        \label{fig:dispersion_moons}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/feature_dispersion_cifar.png}
+        \caption{Feature dispersion on CIFAR-10 with no penalty, gradient penalty, and feature \(L^2\) penalty.}
+        \label{fig:dispersion_cifar}
+    \end{subfigure}
+
+    \vspace{0.8em}
+    \caption{Influence of the regularization on the feature-space dispersion for a low-dimensional dataset and a high-dimensional image dataset.}
+    \label{fig:dispersion_compare}
+\end{figure}
+Overall, these experiments show that kernel choice and regularization cannot be separated. A good kernel is not enough if the critic sends the data into a region where that kernel becomes flat, and a good regularization is not enough if the kernel itself provides a poor gradient. This is exactly why the next step is to design a more suitable combination of kernel and penalty for MMD-GAN.
+
+\subsection{Gradient interpretation and new penalties}
+
+To better understand these effects we compute the gradient formula of the loss with respect to the generator parameters (for the detailed proof see Appendix \ref{app:gradient_proof}): 
+\begin{equation}
+\begin{aligned}
+\nabla_\phi \mathcal L_G(\phi)
+&=
+\frac{1}{n(n-1)}
+\sum_{j\neq j'}
+\left[
+\nabla_1 k(u_j,u_{j'})\, J_{h_\theta}(y_j)\, J_{G_\phi}(z_j)
++
+\nabla_2 k(u_j,u_{j'})\, J_{h_\theta}(y_{j'})\, J_{G_\phi}(z_{j'})
+\right] \\
+&\quad
+-
+\frac{2}{mn}\sum_{i=1}^m\sum_{j=1}^n
+\nabla_2 k(v_i,u_j)\, J_{h_\theta}(y_j)\, J_{G_\phi}(z_j).
+\end{aligned}
+\end{equation}
+
+
+
+This formula shows that the generator update is driven by gradients of the kernel in the learned feature space. Moreover, $h_\theta$ is 1-L so $\| J_{h_\theta}(\cdot) \| \leq 1$. 
+The gradient of the generator in MMD-GAN contains two main contributions: a real-fake term, which attracts generated samples toward the real distribution, and a fake-fake term, which helps preserve some diversity inside the generated batch. This decomposition makes it clear that the usefulness of the generator update depends directly on the gradient of the kernel in feature space.
+
+This motivated two simple modifications. On the critic side, we introduced a \emph{range penalty} that keeps the average real-fake distance inside an interval \([d_{\min},d_{\max}]\) chosen from the informative region of the kernel.
+If we denote
+\[
+\bar d(\theta)=\frac{1}{mn}\sum_{i=1}^m\sum_{j=1}^n \|v_i-u_j\|_2,
+\]
+and choose two thresholds \(d_{\min}\) and \(d_{\max}\), one can define
+\begin{equation}
+\mathcal L_{\mathrm{range}}(\theta)
+=
+\lambda_{\mathrm{range}}
+\left[
+\max\!\big(0,\bar d(\theta)-d_{\max}\big)^2
++
+\max\!\big(0,d_{\min}-\bar d(\theta)\big)^2
+\right].
+\end{equation}
+We are proposing other penalization in Appendix \ref{app:other_penalization}.
+On the generator side, we introduced a \emph{diversity penalty} that prevents the generated feature dispersion from collapsing below a fraction of the real one.
+If we define the target threshold
+\[
+\tau = c \,\mathrm{Disp}\big(\{v_i\}_{i=1}^m\big),
+\qquad c \in (0,1],
+\]
+then one can introduce the generator regularization
+\begin{equation}
+\mathcal L_{\mathrm{div}}(\phi)
+=
+\lambda_{\mathrm{div}}
+\max\!\left(
+0,\,
+\tau - \mathrm{Disp}\big(\{u_j\}_{j=1}^n\big)
+\right)^2.
+\end{equation}
+
+Among the different critic-side options we considered, the range penalty appeared to be the most practical compromise: it is simpler than a direct kernel-gradient penalty, and more targeted than a plain feature-norm penalty.
+
+\subsection{Improving the results}
+
+We then tested our new regularization terms on CIFAR-10. In practice, we used the range penalty on the critic and the diversity penalty on the generator. The interval \([d_{\min},d_{\max}]\) was estimated numerically from the kernel by keeping the region where the gradient norm remains above a fixed fraction of its maximum. In our experiments, we used \(C_{\mathrm{relative}}=0.4\), together with \(\lambda_{\mathrm{range}}=0.3\) and \(\lambda_{\mathrm{div}}=0.3\).
+
+\begin{figure}[H]
+    \centering
+
+    \begin{subfigure}[t]{0.70\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/KID_FID_MMD_New_pen.png}
+        \caption{Comparison of KID and FID between the baseline MMD-GAN and the penalized version.}
+        \label{fig:new_pen_metrics}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.28\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/samples_MMD_new_pen.png}
+        \caption{Samples after 100 epochs with the new penalties.}
+        \label{fig:new_pen_samples}
+    \end{subfigure}
+
+    \vspace{0.8em}
+    \caption{Effect of the proposed penalties on MMD-GAN training.}
+    \label{fig:new_pen_results}
+\end{figure}
+
+The improvement is visible but remains limited. During most of the training, the penalized version performs slightly better than the baseline, but the gain stays small and the last evaluation point does not follow the same trend. This suggests that the general idea is relevant, but that the balance between the different terms is probably not yet optimal.
+
+Several explanations are possible. First, these new penalties may indeed help keep the critic in a more informative regime, but at the same time they also impose additional geometric constraints on the feature space. If these constraints are too strong, they may slow down the discriminator and partly counterbalance the expected gain. More generally, it is also possible that our penalties do not target the main practical bottleneck of MMD-GAN, and therefore only improve the training marginally.
+
+A more rigorous comparison would require a broader hyper-parameter search and several independent runs for each configuration, since the training remains sensitive to initialization and randomness. In our case, the computational cost was too high to perform this study fully.
+
+To conclude, these results do not show a major improvement, but they still support the main intuition of this work: the geometry induced by the critic matters, and regularizing it with respect to the informative range of the kernel can have a positive effect. The next step would be to refine the choice of hyper-parameters and to better identify which training difficulty should be targeted first.
+
+
+
+
+\section{Conclusion}
+
+In this report, we studied MMD-GAN both from a theoretical and a practical point of view. We first placed WGAN and MMD-GAN in the common framework of Integral Probability Metrics, which makes their relation clearer: WGAN can be recovered as a particular case of MMD-GAN with a dot kernel and a scalar critic, while more general kernels turn MMD-GAN into a richer moment-matching method in a learned feature space. This perspective is important, because it shows that the behavior of MMD-GAN depends not only on the critic architecture, but also on the geometry induced by the kernel.
+
+Our experiments then highlighted how delicate this dependence is in practice. In our CIFAR-10 reproduction, WGAN-GP was more robust and achieved better KID and FID values than our MMD-GAN implementation. This suggests that, although MMD-GAN is theoretically appealing, it is also more sensitive to implementation details, kernel choice, and regularization. On simpler settings such as \texttt{make\_moons}, our analysis made this sensitivity easier to observe: kernels that are too sharp or too flat produce weak gradients, and critic representations that are badly scaled can push the data into regions where the kernel becomes nearly uninformative.
+
+This motivated our study of the generator gradient and the proposal of new regularization terms. The range penalty for the critic and the diversity penalty for the generator gave only limited improvements on CIFAR-10, but they support the main intuition of this work: the critic should be regularized not only for smoothness, but also to keep the learned feature geometry inside the informative regime of the kernel. Finally, our gradient-bias experiments clarified that the MMD estimator itself is not the source of the main bias: for a fixed critic, the empirical gradient is unbiased, whereas the real difficulty comes from selecting the critic from finite data and reusing it in the generator update. Overall, MMD-GAN remains a promising alternative to WGAN, but making it reliably competitive in practice requires better control of critic geometry, feature scaling, and finite-sample critic selection.
+
+
+\begin{thebibliography}{9}
+
+\bibitem{goodfellow2014gan}
+Ian Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing Xu, David Warde-Farley,
+Sherjil Ozair, Aaron Courville, and Yoshua Bengio.
+\newblock Generative adversarial nets.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2014.
+
+\bibitem{arjovsky2017wgan}
+Martin Arjovsky, Soumith Chintala, and L{\'e}on Bottou.
+\newblock Wasserstein GAN.
+\newblock In \emph{Proceedings of the 34th International Conference on Machine Learning (ICML)}, 2017.
+
+\bibitem{gulrajani2017wgangp}
+Ishaan Gulrajani, Faruk Ahmed, Martin Arjovsky, Vincent Dumoulin, and Aaron Courville.
+\newblock Improved training of Wasserstein GANs.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2017.
+
+\bibitem{li2017mmdgan}
+Chun-Liang Li, Wei-Cheng Chang, Yu Cheng, Yiming Yang, and Barnab{\'a}s P{\'o}czos.
+\newblock MMD GAN: Towards deeper understanding of moment matching network.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2017.
+
+\bibitem{binkowski2018demystifying}
+Miko{\l}aj Bi\'nkowski, Danica J. Sutherland, Michael Arbel, and Arthur Gretton.
+\newblock Demystifying MMD GANs.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2018.
+
+\end{thebibliography}
+
+
+\newpage
+%APPENDIX
+\appendix
+\section{Appendix}
+
+\subsection{How we used LLMs in the work}
+
+We used LLMs as support tools for engineering, debugging, and writing, but not to replace the scientific work itself. In practice, we used them mainly for four types of tasks.
+
+First, on the software side, we used LLMs to improve the structure and readability of the codebase. This included drafting the \texttt{README}, adding type hints, improving docstrings, and making the code easier to navigate and maintain.
+
+Second, we used them for implementation help and debugging. Once the mathematical idea of an experiment was already clear and specified by us, an LLM could help us turn it into cleaner Python or PyTorch code, or help identify likely implementation issues such as tensor-shape mistakes, indexing problems, or badly organized functions. In this setting, the LLM was used as a coding assistant.
+
+Third, we used LLMs to revise the English of the report. This included correcting grammar, improving clarity, shortening long paragraphs, and reformulating some parts while preserving the intended scientific meaning.
+
+Finally, we also used LLMs for editorial support in \LaTeX, for example to clean equation formatting, reorganize a section, or rewrite a paragraph in a more concise scientific style.
+
+A typical example of prompt for coding help is the following:
+
+
+\subsection{More details on MMD-GAN}
+\label{app:MMD-GAN}
+A kernel is a function
+\begin{equation}
+    k : \mathcal X \times \mathcal X \to \mathbb R
+\end{equation}
+that measures the similarity between two points. Even if it is not a distance in the strict mathematical sense, it gives a natural way to compare samples, and therefore distributions.
+
+Associated with a positive definite kernel \(k\), one defines a Reproducing Kernel Hilbert Space (RKHS) \(\mathcal H\). This is a Hilbert space of functions on \(\mathcal X\) such that, for every \(x \in \mathcal X\), the function \(k(x,\cdot)\) belongs to \(\mathcal H\), and the reproducing property holds:
+\begin{equation}
+    f(x) = \langle f, k(x,\cdot)\rangle_{\mathcal H},
+    \qquad \forall f \in \mathcal H.
+\end{equation}
+
+The Maximum Mean Discrepancy is the IPM obtained when the witness class is the unit ball of \(\mathcal H\):
+\begin{equation}
+    \mathrm{MMD}(P,Q;\mathcal H)
+    :=
+    \sup_{\|f\|_{\mathcal H}\le 1}
+    \left(
+        \mathbb{E}_{x\sim P}[f(x)]
+        -
+        \mathbb{E}_{y\sim Q}[f(y)]
+    \right).
+\end{equation}
+
+To rewrite this quantity in a more explicit form, we introduce the mean embedding of a distribution \(P\):
+\begin{equation}
+    \mu_P := \mathbb{E}_{x\sim P}[k(x,\cdot)] \in \mathcal H.
+\end{equation}
+Using the reproducing property, we obtain
+\begin{equation}
+    \mathbb{E}_{x\sim P}[f(x)] = \langle f,\mu_P\rangle_{\mathcal H},
+    \qquad
+    \mathbb{E}_{y\sim Q}[f(y)] = \langle f,\mu_Q\rangle_{\mathcal H}.
+\end{equation}
+Hence,
+\begin{equation}
+    \mathrm{MMD}(P,Q;\mathcal H)
+    =
+    \sup_{\|f\|_{\mathcal H}\le 1}
+    \langle f,\mu_P-\mu_Q\rangle_{\mathcal H}.
+\end{equation}
+By Cauchy--Schwarz, the supremum is reached in the direction of \(\mu_P-\mu_Q\), which gives
+\begin{equation}
+    \mathrm{MMD}(P,Q;\mathcal H)
+    =
+    \|\mu_P-\mu_Q\|_{\mathcal H}.
+\end{equation}
+
+By squaring this identity, one recovers the standard formula
+\begin{equation}
+\begin{aligned}
+    \mathrm{MMD}^2(P,Q;\mathcal H)
+    &=
+    \langle \mu_P-\mu_Q,\mu_P-\mu_Q\rangle_{\mathcal H} \\
+    &=
+    \mathbb{E}_{x,x'\sim P}[k(x,x')]
+    + \mathbb{E}_{y,y'\sim Q}[k(y,y')]
+    - 2\mathbb{E}_{x\sim P,\;y\sim Q}[k(x,y)].
+\end{aligned}
+\end{equation}
+This expression is especially useful because it depends only on pairwise kernel evaluations.
+
+When only finite samples are available, say \(X=\{x_i\}_{i=1}^m \sim P\) and \(Y=\{y_j\}_{j=1}^n \sim Q\), one usually works with the unbiased empirical estimator
+\begin{equation}
+    \widehat{\mathrm{MMD}}_u^2(X,Y)
+    =
+    \frac{1}{m(m-1)} \sum_{i\ne j} k(x_i,x_j)
+    + \frac{1}{n(n-1)} \sum_{i\ne j} k(y_i,y_j)
+    - \frac{2}{mn} \sum_{i=1}^m \sum_{j=1}^n k(x_i,y_j).
+\end{equation}
+
+With a fixed kernel on raw data, this objective can work on simple datasets, but it is often not sufficient for natural images, because distances in pixel space are usually not semantically meaningful. MMD-GAN addresses this issue by introducing a neural network \(h_\theta\), which maps the data into a learned feature space. Instead of comparing \(x\) and \(y\) directly, one compares \(h_\theta(x)\) and \(h_\theta(y)\). Equivalently, the kernel becomes
+\begin{equation}
+    \kappa_\theta(x,y)
+    :=
+    k\big(h_\theta(x),h_\theta(y)\big).
+\end{equation}
+
+The adversarial MMD-GAN objective is then
+\begin{equation}
+    \min_\phi \max_\theta
+    \mathrm{MMD}^2\big(
+        h_\theta(P_r),
+        h_\theta(P_{G_\phi})
+    \big),
+\end{equation}
+or, in empirical form,
+\begin{equation}
+    \min_\phi \max_\theta
+    \widehat{\mathrm{MMD}}_u^2
+    \big(
+        h_\theta(X),
+        h_\theta(G_\phi(Z))
+    \big).
+\end{equation}
+
+This adversarial formulation is much more expressive, since the critic learns a representation in which real and generated samples are easier to separate. However, this also makes the training more delicate. If the critic is left unconstrained, the learned feature space can become unstable or badly scaled, which may lead to poor gradients for the generator.
+
+To stabilize training, one usually adds a gradient penalty in the same spirit as WGAN-GP. Let
+\begin{equation}
+    \hat{x} = \varepsilon x + (1-\varepsilon)\tilde{x},
+    \qquad
+    \varepsilon \sim \mathcal U([0,1]),
+\end{equation}
+with \(x \sim P_r\) and \(\tilde{x} \sim P_{G_\phi}\). The penalty is then
+\begin{equation}
+    \mathcal L_{\mathrm{GP}}
+    =
+    \lambda \,
+    \mathbb{E}_{\hat{x}}
+    \left[
+        \left(
+            \|\nabla_{\hat{x}} f_\theta(\hat{x})\|_2 - 1
+        \right)^2
+    \right].
+\end{equation}
+Its purpose is not to modify the MMD itself, but to regularize the critic so that the feature space remains well behaved and the generator continues to receive useful gradients.
+
+
+\subsection{ Equivalence between WGAN and MMD-GAN for the dot kernel}
+\label{app:dot_kernel_equivalence}
+
+Both WGAN and MMD-GAN can be viewed through the framework of \emph{Integral Probability Metrics} (IPMs).  
+Given two probability measures \(P\) and \(Q\) on \(\mathcal X\), and a class of measurable functions \(\mathcal F\), the associated IPM is defined by
+\begin{equation}
+    \gamma_{\mathcal F}(P,Q)
+    :=
+    \sup_{f\in\mathcal F}
+    \left(
+        \mathbb E_{x\sim P}[f(x)]
+        -
+        \mathbb E_{y\sim Q}[f(y)]
+    \right).
+\end{equation}
+
+\paragraph{WGAN.}
+In Wasserstein GAN, the critic is a scalar function \(g:\mathcal X\to\mathbb R\) constrained to be \(1\)-Lipschitz. The objective is
+\begin{equation}
+    \mathcal L_{\mathrm{WGAN}}(P,Q)
+    :=
+    \sup_{\|g\|_{\mathrm{Lip}}\leq 1}
+    \left(
+        \mathbb E_{x\sim P}[g(x)]
+        -
+        \mathbb E_{y\sim Q}[g(y)]
+    \right).
+\end{equation}
+By Kantorovich--Rubinstein duality,
+\begin{equation}
+    W_1(P,Q)
+    =
+    \sup_{\|g\|_{\mathrm{Lip}}\leq 1}
+    \left(
+        \mathbb E_{x\sim P}[g(x)]
+        -
+        \mathbb E_{y\sim Q}[g(y)]
+    \right),
+\end{equation}
+so the WGAN loss is exactly the Wasserstein-1 distance.
+
+\paragraph{MMD-GAN with a dot kernel.}
+Let \(f_\psi : \mathcal X \to \mathbb R^m\) be a feature map. For the linear kernel, one defines
+\begin{equation}
+    k_\psi(x,x')
+    :=
+    \langle f_\psi(x), f_\psi(x') \rangle
+    =
+    f_\psi(x)^\top f_\psi(x').
+\end{equation}
+The squared MMD associated with this kernel is
+\begin{equation}
+\begin{aligned}
+    \mathrm{MMD}_{k_\psi}^2(P,Q)
+    &=
+    \mathbb E_{x,x'\sim P}[k_\psi(x,x')]
+    -2\,\mathbb E_{x\sim P,\;y\sim Q}[k_\psi(x,y)]
+    +\mathbb E_{y,y'\sim Q}[k_\psi(y,y')] \\
+    &=
+    \mathbb E_{x,x'\sim P}[f_\psi(x)^\top f_\psi(x')]
+    -2\,\mathbb E_{x\sim P,\;y\sim Q}[f_\psi(x)^\top f_\psi(y)]
+    +\mathbb E_{y,y'\sim Q}[f_\psi(y)^\top f_\psi(y')].
+\end{aligned}
+\end{equation}
+
+Using independence and bilinearity of the dot product, one gets
+\begin{equation}
+    \mathbb E_{x,x'\sim P}[f_\psi(x)^\top f_\psi(x')]
+    =
+    \left(\mathbb E_{x\sim P}[f_\psi(x)]\right)^\top
+    \left(\mathbb E_{x'\sim P}[f_\psi(x')]\right),
+\end{equation}
+\begin{equation}
+    \mathbb E_{x\sim P,\;y\sim Q}[f_\psi(x)^\top f_\psi(y)]
+    =
+    \left(\mathbb E_{x\sim P}[f_\psi(x)]\right)^\top
+    \left(\mathbb E_{y\sim Q}[f_\psi(y)]\right),
+\end{equation}
+and similarly
+\begin{equation}
+    \mathbb E_{y,y'\sim Q}[f_\psi(y)^\top f_\psi(y')]
+    =
+    \left(\mathbb E_{y\sim Q}[f_\psi(y)]\right)^\top
+    \left(\mathbb E_{y'\sim Q}[f_\psi(y')]\right).
+\end{equation}
+Therefore,
+\begin{equation}
+    \mathrm{MMD}_{k_\psi}^2(P,Q)
+    =
+    \left\|
+        \mathbb E_{x\sim P}[f_\psi(x)]
+        -
+        \mathbb E_{y\sim Q}[f_\psi(y)]
+    \right\|_2^2,
+\end{equation}
+and hence
+\begin{equation}
+    \mathrm{MMD}_{k_\psi}(P,Q)
+    =
+    \left\|
+        \mathbb E_{x\sim P}[f_\psi(x)]
+        -
+        \mathbb E_{y\sim Q}[f_\psi(y)]
+    \right\|_2.
+\end{equation}
+
+This shows that with a vector-valued critic, linear-kernel MMD only measures the Euclidean distance between mean feature embeddings. This is not yet the WGAN objective, because WGAN is defined through a scalar critic.
+
+\paragraph{Scalar case.}
+To obtain an exact equivalence with WGAN, one must restrict to the scalar case \(m=1\). Then \(f_\psi:\mathcal X\to\mathbb R\), and the kernel becomes
+\begin{equation}
+    k_\psi(x,x') = f_\psi(x)f_\psi(x').
+\end{equation}
+The previous formula simplifies into
+\begin{equation}
+    \mathrm{MMD}_{k_\psi}^2(P,Q)
+    =
+    \left(
+        \mathbb E_{x\sim P}[f_\psi(x)]
+        -
+        \mathbb E_{y\sim Q}[f_\psi(y)]
+    \right)^2,
+\end{equation}
+so that
+\begin{equation}
+    \mathrm{MMD}_{k_\psi}(P,Q)
+    =
+    \left|
+        \mathbb E_{x\sim P}[f_\psi(x)]
+        -
+        \mathbb E_{y\sim Q}[f_\psi(y)]
+    \right|.
+\end{equation}
+
+Assume now that \(f_\psi\) is constrained to be \(1\)-Lipschitz. In practice, this is enforced approximately by a gradient penalty. Then
+\begin{equation}
+    \sup_{\|f_\psi\|_{\mathrm{Lip}}\leq 1}
+    \mathrm{MMD}_{k_\psi}(P,Q)
+    =
+    \sup_{\|f_\psi\|_{\mathrm{Lip}}\leq 1}
+    \left|
+        \mathbb E_{x\sim P}[f_\psi(x)]
+        -
+        \mathbb E_{y\sim Q}[f_\psi(y)]
+    \right|.
+\end{equation}
+Since the class of \(1\)-Lipschitz functions is symmetric, that is,
+\[
+f \in \mathcal F
+\quad \Longrightarrow \quad
+-f \in \mathcal F,
+\]
+one has
+\begin{equation}
+    \sup_{\|f_\psi\|_{\mathrm{Lip}}\leq 1}
+    \left|
+        \mathbb E_{x\sim P}[f_\psi(x)]
+        -
+        \mathbb E_{y\sim Q}[f_\psi(y)]
+    \right|
+    =
+    \sup_{\|f_\psi\|_{\mathrm{Lip}}\leq 1}
+    \left(
+        \mathbb E_{x\sim P}[f_\psi(x)]
+        -
+        \mathbb E_{y\sim Q}[f_\psi(y)]
+    \right).
+\end{equation}
+Therefore,
+\begin{equation}
+    \sup_{\|f_\psi\|_{\mathrm{Lip}}\leq 1}
+    \mathrm{MMD}_{k_\psi}(P,Q)
+    =
+    \sup_{\|f_\psi\|_{\mathrm{Lip}}\leq 1}
+    \left(
+        \mathbb E_{x\sim P}[f_\psi(x)]
+        -
+        \mathbb E_{y\sim Q}[f_\psi(y)]
+    \right)
+    =
+    W_1(P,Q).
+\end{equation}
+
+Thus, for a scalar feature map and a dot kernel, adversarial MMD maximization over \(1\)-Lipschitz critics recovers exactly the WGAN critic objective. More precisely,
+\begin{equation}
+    \sup_{\|f_\psi\|_{\mathrm{Lip}}\leq 1}
+    \mathrm{MMD}_{k_\psi}(P,Q)
+    =
+    \mathcal L_{\mathrm{WGAN}}(P,Q),
+\end{equation}
+and equivalently,
+\begin{equation}
+    \sup_{\|f_\psi\|_{\mathrm{Lip}}\leq 1}
+    \mathrm{MMD}_{k_\psi}^2(P,Q)
+    =
+    \left(\mathcal L_{\mathrm{WGAN}}(P,Q)\right)^2.
+\end{equation}
+
+To summarize, WGAN can be seen as a special case of MMD-GAN with a dot kernel and a one-dimensional \(1\)-Lipschitz critic. Once the critic becomes vector-valued, or once other kernels are used, this exact equivalence no longer holds.
+
+
+\section{Experiments and improvement}
+
+\subsection{Result reproduction}
+\label{app:sample_WGAN_MMDGAN}
+
+
+\begin{figure}[H]
+    \centering
+
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/samples_cifar_WGAN_reproduction.png}
+        \caption{WGAN-GP samples after 100 epochs.}
+        \label{fig:repro_samples_wgan}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/samples_cifar_MMDGAN_reproduction.png}
+        \caption{MMD-GAN samples after 100 epochs.}
+        \label{fig:repro_samples_mmd}
+    \end{subfigure}
+
+    \vspace{0.8em}
+    \caption{Visual comparison of generated CIFAR-10 samples.}
+    \label{fig:repro_samples}
+\end{figure}
+
+
+\subsection{Plot practical issues: kernel and regularization}
+\label{app:kernel vizualization}
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{fig/kernel_visualization.png}
+    \caption{Example of a mixed kernel combining RBF, RQ and DOT components.}
+    \label{fig:kernel_visu_mix}
+\end{figure}
+
+
+\begin{figure}[H]
+    \centering
+
+    % First row: gradient norms
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{fig/gradient_10epochs_sigma001.png}
+        \caption{RBF kernel with \(\sigma = 0.01\)}
+        \label{fig:grad1}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{fig/gradient_10epochs_sigma100.png}
+        \caption{RBF kernel with \(\sigma = 100\)}
+        \label{fig:grad2}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{fig/gradient_10epochs_good_kernel.png}
+        \caption{\(1 \cdot \mathrm{RQ} + 0.001 \cdot \mathrm{DOT}\), \(\alpha \in \{0.5,2,5\}\)}
+        \label{fig:grad3}
+    \end{subfigure}
+
+    \vspace{0.4cm}
+
+    % Second row: witness functions
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{fig/witness_function_10epochs_sigma001.png}
+        \caption{RBF kernel with \(\sigma = 0.01\)}
+        \label{fig:wit1}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{fig/witness_function_10epochs_sigma100.png}
+        \caption{RBF kernel with \(\sigma = 100\)}
+        \label{fig:wit2}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{fig/witness_function_10epochs_good_kernel_no_penalization.png}
+        \caption{\(1 \cdot \mathrm{RQ} + 0.001 \cdot \mathrm{DOT}\), \(\alpha \in \{0.5,2,5\}\)}
+        \label{fig:wit3}
+    \end{subfigure}
+    
+    \vspace{0.4cm}
+
+    % Second row: witness functions
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{fig/RBF_kernel_001.png}
+        \caption{RBF kernel with \(\sigma = 0.01\)}
+        \label{fig:wit1}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{fig/RBF_kernel_100.png}
+        \caption{RBF kernel with \(\sigma = 100\)}
+        \label{fig:wit2}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{fig/Good_kernel.png}
+        \caption{\(1 \cdot \mathrm{RQ} + 0.001 \cdot \mathrm{DOT}\), \(\alpha \in \{0.5,2,5\}\)}
+        \label{fig:wit3}
+    \end{subfigure}
+
+    \caption{Comparison of gradient norms (top row) and associated witness functions (bottom row) for three kernel choices after 10 epochs on \texttt{make\_moons}.}
+    \label{fig:grad_witness_comparison}
+\end{figure}
+
+
+
+
+\subsection{Generator gradient proof }
+\label{app:gradient_proof}
+
+Let
+\[
+v_i = h_\theta(x_i), \qquad u_j = h_\theta(G_\phi(z_j)),
+\]
+where \(G_\phi\) is the generator and \(h_\theta\) is the critic feature map. the features of the real samples.
+
+Starting from the unbiased empirical MMD\(^2\), the part that depends on the generator can be written as
+\begin{equation}
+\mathcal L_G(\phi)
+=
+\frac{1}{n(n-1)}\sum_{j\neq j'} k(u_j,u_{j'})
+-
+\frac{2}{mn}\sum_{i=1}^m\sum_{j=1}^n k(v_i,u_j)
++ 
+\frac{1}{m(m-1)}\sum_{j\neq j'} k(v_i,v_{i'}).
+\end{equation}
+The first term corresponds to interactions between generated samples, while the second term compares real and generated samples. The last real-real term does not depend on \(\phi\), so it disappears when differentiating.
+
+Taking the gradient with respect to \(\phi\), we obtain
+\begin{equation}
+\nabla_\phi \mathcal L_G(\phi)
+=
+\frac{1}{n(n-1)}\sum_{j\neq j'} \nabla_\phi k(u_j,u_{j'})
+-
+\frac{2}{mn}\sum_{i=1}^m\sum_{j=1}^n \nabla_\phi k(v_i,u_j) .
+\end{equation}
+
+We now apply the chain rule. Since \(u_j = h_\theta(G_\phi(z_j))\), the second term gives
+\begin{equation}
+\nabla_\phi k(v_i,u_j)
+=
+\nabla_2 k(v_i,u_j)\, J_{h_\theta}(y_j)\, J_{G_\phi}(z_j),
+\end{equation}
+where \(\nabla_2 k(a,b)\) denotes the gradient of the kernel with respect to its second argument, \(J_{h_\theta}(y_j)\) is the Jacobian of the critic, and \(J_{G_\phi}(z_j)\) is the Jacobian of the generator.
+
+For the fake-fake term, both arguments depend on \(\phi\), so we obtain
+\begin{equation}
+\nabla_\phi k(u_j,u_{j'})
+=
+\nabla_1 k(u_j,u_{j'})\, J_{h_\theta}(y_j)\, J_{G_\phi}(z_j)
++
+\nabla_2 k(u_j,u_{j'})\, J_{h_\theta}(y_{j'})\, J_{G_\phi}(z_{j'}).
+\end{equation}
+
+with $\nabla_1, \nabla_2$ 
+respectively the gradient according to the first terms, second terms. Putting everything together, we get
+\begin{equation}
+\begin{aligned}
+\nabla_\phi \mathcal L_G(\phi)
+&=
+\frac{1}{n(n-1)}
+\sum_{j\neq j'}
+\left[
+\nabla_1 k(u_j,u_{j'})\, J_{h_\theta}(y_j)\, J_{G_\phi}(z_j)
++
+\nabla_2 k(u_j,u_{j'})\, J_{h_\theta}(y_{j'})\, J_{G_\phi}(z_{j'})
+\right] \\
+&\quad
+-
+\frac{2}{mn}\sum_{i=1}^m\sum_{j=1}^n
+\nabla_2 k(v_i,u_j)\, J_{h_\theta}(y_j)\, J_{G_\phi}(z_j).
+\end{aligned}
+\end{equation}
+
+
+
+This formula shows that the generator update is driven by gradients of the kernel in the learned feature space. $h_\theta$ is 1-L so $\| J_{h_\theta}(\cdot) \| \leq 1$. So the gradient depends directly on the basic gradient of the generator through itself and the gradient of the kernel.
+
+\paragraph{Qualitative interpretation.}
+This expression contains two main effects.
+\begin{itemize}
+    \item The first one is the \emph{real-fake term}
+    \[
+    -\frac{2}{mn}\sum_{i=1}^m\sum_{j=1}^n
+    \nabla_2 k(v_i,u_j)\, J_{h_\theta}(y_j)\, J_{G_\phi}(z_j).
+    \]
+    This term is the most intuitive one: it pushes generated samples toward regions of the feature space where they better match the real data. In other words, it is the attraction term that moves fake samples in the direction of the target distribution.
+    \item The second one is the \emph{fake-fake term}
+    \[
+    \frac{1}{n(n-1)}
+    \sum_{j\neq j'}
+    \left[
+    \nabla_1 k(u_j,u_{j'})\, J_{h_\theta}(y_j)\, J_{G_\phi}(z_j)
+    +
+    \nabla_2 k(u_j,u_{j'})\, J_{h_\theta}(y_{j'})\, J_{G_\phi}(z_{j'})
+    \right].
+    \]
+    This term describes how generated samples interact with each other. It prevents the whole fake distribution from moving in a completely collapsed way and helps preserve some internal structure. Qualitatively, it plays a role related to diversity.
+\end{itemize}
+
+
+A key point is that both terms depend on the gradient of the kernel. This means that the generator only receives a useful signal if the kernel is still informative in the region reached by the critic. If real and fake samples are mapped too far away in feature space, then the kernel gradient may become very small, and the update received by the generator may almost vanish. This is exactly why the choice of kernel and the regularization of the critic are so important in practice.
+
+
+\subsection{Other Possible Penalization}
+\label{app:other_penalization}
+ If we define
+\[
+v_i = h_\theta(x_i), \qquad u_j = h_\theta(G_\phi(z_j)^{\mathrm{detach}}),
+\]
+\begin{itemize}
+    \item A first idea is to penalize the average real-fake distance in feature space.
+        \[
+        \bar d(\theta)=\frac{1}{mn}\sum_{i=1}^m\sum_{j=1}^n \|v_i-u_j\|_2,
+        \]
+        then one can add the penalty
+        \begin{equation}
+        \mathcal L_{\mathrm{dist}}(\theta)
+        =
+        \lambda_{\mathrm{dist}}
+        \left(
+        \frac{\bar d(\theta)-d^\star}{s}
+        \right)^2,
+        \end{equation}
+        where \(d^\star\) is a target distance chosen in the informative range of the kernel, and \(s\) is a scale factor. The advantage of this approach is that it is simple, cheap to compute, and directly linked to the geometry of the kernel. Its limitation is that it only controls an average distance, and therefore may miss finer geometric effects.
+    \item A second possibility is to regularize the critic by directly maximizing the magnitude of the kernel gradient. If we denote
+        \[
+        g_{ij}(\theta)=\|\nabla_2 k(v_i,u_j)\|_2,
+        \]
+        then one can define
+        \begin{equation}
+        \mathcal L_{\mathrm{grad}}(\theta)
+        =
+        -\lambda_{\mathrm{grad}}
+        \frac{1}{mn}\sum_{i=1}^m\sum_{j=1}^n g_{ij}(\theta).
+        \end{equation}
+        This option is more principled, since it targets exactly the informative part of the generator update. However, it is also more expensive and harder to optimize in practice, because it involves derivatives of the kernel gradient itself. And in case the data are in a flat region the second derivative will also be close to 0, it just reporting the issues to the second order derivative.
+    \item A third option is to regularize the discriminator so that the average real-fake distance in feature space stays inside a prescribed informative range. If we denote
+        \[
+        \bar d(\theta)=\frac{1}{mn}\sum_{i=1}^m\sum_{j=1}^n \|v_i-u_j\|_2,
+        \]
+        and choose two thresholds \(d_{\min}\) and \(d_{\max}\), one can define
+        \begin{equation}
+        \mathcal L_{\mathrm{range}}(\theta)
+        =
+        \lambda_{\mathrm{range}}
+        \left[
+        \max\!\big(0,\bar d(\theta)-d_{\max}\big)^2
+        +
+        \max\!\big(0,d_{\min}-\bar d(\theta)\big)^2
+        \right].
+        \end{equation}
+        This penalty is active only when the average real-fake distance leaves the desired interval. It therefore encourages the discriminator to keep the representation in a regime where the kernel remains informative, without forcing one exact target distance. Its main advantage is that it is simple to compute and directly connected to the geometry of the kernel. Its drawback is that it only controls an average distance, and therefore may miss finer geometric effects in the feature space.
+\end{itemize}
+
+\subsection{Bias illustration}
+
+\begin{figure}[h]
+    \centering
+
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/objective_vs_delta.png}
+        \caption{Empirical MMD$^2$ as a function of $\delta$.}
+        \label{fig:bias-objective}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig/gradient_vs_delta.png}
+        \caption{Gradient of the empirical MMD$^2$ with respect to $\delta$.}
+        \label{fig:bias-gradient}
+    \end{subfigure}
+    
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        % left half of gap_vs_delta.png
+        \includegraphics[width=\linewidth,clip]{fig/gap_vs_delta.png}
+        \caption{Train--holdout gap for the empirical MMD$^2$.}
+        \label{fig:bias-gap-objective}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        % right half of gap_vs_delta.png
+        \includegraphics[width=\linewidth,clip]{fig/gap_vs_delta.png}
+        \caption{Train--holdout gap for the gradient.}
+        \label{fig:bias-gap-gradient}
+    \end{subfigure}
+    
+    \vspace{0.8em}
+    
+    \caption{
+    Bias-illustration results for the one-dimensional Gaussian shift experiment. Empirical objective and its derivative with respect to $\delta$ for the fixed critic,
+    the learned critic evaluated on the training split, and the learned critic evaluated on the
+    holdout split}
+    \label{fig:bias-gradient-exp1}
+\end{figure}
+
+
+\end{document}
